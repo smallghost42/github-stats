@@ -78,7 +78,7 @@ svg {
 <text x="100.5" y="151.0" text-anchor="middle" class="axis-label" fill="#f1e05a"><tspan font-weight="600">4.6%</tspan></text>
 <line class="axis" x1="168.0" y1="112.0" x2="112.6" y2="80.0"/>
 <circle cx="166.5" cy="111.1" r="3" fill="#89e051"/>
-<text x="100.5" y="73.0" text-anchor="middle" class="axis-label" fill="#89e051"><tspan font-weight="600">1.3%</tspan></text>
+<text x="100.5" y="73.0" text-anchor="middle" class="axis-label" fill="#89e051"><tspan font-weight="600">1.4%</tspan></text>
 <circle cx="290" cy="40.5" r="3" fill="#3178c6"/>
 <text x="300" y="44.5" class="legend-name">TypeScript</text>
 <text x="425" y="44.5" text-anchor="end" class="legend-percent">49.5%</text>
@@ -96,6 +96,6 @@ svg {
 <text x="425" y="152.5" text-anchor="end" class="legend-percent">4.6%</text>
 <circle cx="290" cy="175.5" r="3" fill="#89e051"/>
 <text x="300" y="179.5" class="legend-name">Shell</text>
-<text x="425" y="179.5" text-anchor="end" class="legend-percent">1.3%</text>
+<text x="425" y="179.5" text-anchor="end" class="legend-percent">1.4%</text>
 
 </svg>

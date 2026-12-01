@@ -135,28 +135,28 @@ div.ellipsis {
 <span class="progress">
 <span style="
   background-color: #3178c6; 
-  width: 49.515%;
+  width: 49.501%;
 " class="progress-item"></span><span style="
   background-color: #555555; 
-  width: 25.947%;
+  width: 25.940%;
 " class="progress-item"></span><span style="
   background-color: #f34b7d; 
-  width: 10.699%;
+  width: 10.696%;
 " class="progress-item"></span><span style="
   background-color: #427819; 
-  width: 5.475%;
+  width: 5.474%;
 " class="progress-item"></span><span style="
   background-color: #f1e05a; 
-  width: 4.613%;
+  width: 4.611%;
 " class="progress-item"></span><span style="
   background-color: #89e051; 
-  width: 1.348%;
+  width: 1.374%;
 " class="progress-item"></span><span style="
   background-color: #844FBA; 
   width: 0.769%;
 " class="progress-item"></span><span style="
   background-color: #000080; 
-  width: 0.502%;
+  width: 0.501%;
 " class="progress-item"></span><span style="
   background-color: #3572A5; 
   width: 0.381%;
@@ -198,7 +198,7 @@ div.ellipsis {
       d="M8 4a4 4 0 100 8 4 4 0 000-8z"
   ></path></svg>
   <span class="lang">TypeScript</span>
-  <span class="percent">49.51%</span>
+  <span class="percent">49.50%</span>
 </li>
 <li style="animation-delay: 300ms;">
   <svg 
@@ -214,7 +214,7 @@ div.ellipsis {
       d="M8 4a4 4 0 100 8 4 4 0 000-8z"
   ></path></svg>
   <span class="lang">C</span>
-  <span class="percent">25.95%</span>
+  <span class="percent">25.94%</span>
 </li>
 <li style="animation-delay: 450ms;">
   <svg 
@@ -246,7 +246,7 @@ div.ellipsis {
       d="M8 4a4 4 0 100 8 4 4 0 000-8z"
   ></path></svg>
   <span class="lang">Makefile</span>
-  <span class="percent">5.48%</span>
+  <span class="percent">5.47%</span>
 </li>
 <li style="animation-delay: 750ms;">
   <svg 
@@ -278,7 +278,7 @@ div.ellipsis {
       d="M8 4a4 4 0 100 8 4 4 0 000-8z"
   ></path></svg>
   <span class="lang">Shell</span>
-  <span class="percent">1.35%</span>
+  <span class="percent">1.37%</span>
 </li>
 <li style="animation-delay: 1050ms;">
   <svg 
