@@ -21,13 +21,17 @@ jobs:
     steps:
     - uses: actions/checkout@v6
 
-    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29  # v2 tag
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
       with:
-        version: 0.16.0
+        go-version-file: go.mod
 
     - name: Build
       run: |
-        zig build
+        go build
+
+    - name: Test
+      run: |
+        go test ./...
 
     - name: Checkout history branch
       run: |
@@ -39,7 +43,7 @@ jobs:
 
     - name: Generate images
       run: |
-        ./zig-out/bin/github-stats
+        ./github-stats
       env:
         ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
         EXCLUDE_REPOS: ${{ secrets.EXCLUDE_REPOS }}

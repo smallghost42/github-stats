@@ -135,6 +135,6 @@ dmypy.json
 # PyCharm project files
 .idea
 
-# Zig files
-.zig-cache
-zig-out
+# Go build artifacts
+/github-stats
+/dist/
