@@ -16,26 +16,21 @@ jobs:
     steps:
     - uses: actions/checkout@v6
 
-    - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29  # v2 tag
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
       with:
-        version: 0.16.0
-        # I only want to disable the build cache, but don't see a good way to do
-        # that besides disabling all of the caching
-        use-cache: false
+        go-version-file: go.mod
+        cache: false
 
     - name: Build
       run: |
-        zig build release
+        ./scripts/release.sh
 
     - name: Upload Release Artifacts
       env:
         GITHUB_TOKEN: ${{ secrets.ACCESS_TOKEN }}
         TAG: ${{ github.ref_name }}
       run: |
-        (
-          cd zig-out/bin/
-          gh release create \
-            "${TAG}" \
-            --title "${TAG}" \
-            *
-        )
+        gh release create \
+          "${TAG}" \
+          --title "${TAG}" \
+          dist/*
