@@ -138,6 +138,30 @@ func TestLanguageRadar(t *testing.T) {
 	}
 }
 
+func TestLanguageRadarMergesCAndCpp(t *testing.T) {
+	cColor, cppColor, goColor := "#555555", "#f34b7d", "#00ADD8"
+	agg := stats.AggregateStats(&stats.Statistics{Repositories: []stats.Repository{{
+		Languages: []stats.Language{
+			{Name: "C", Size: 300, Color: &cColor},
+			{Name: "C++", Size: 200, Color: &cppColor},
+			{Name: "Go", Size: 100, Color: &goColor},
+		},
+	}}}, nil, nil, false)
+	got, err := LanguageRadar(agg, "{{ radar_body }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, `class="lang-name">C/C++</text>`) {
+		t.Fatalf("missing combined C/C++ row: %q", got)
+	}
+	if !strings.Contains(got, ">83.3%</text>") {
+		t.Fatalf("missing combined C/C++ share: %q", got)
+	}
+	if strings.Contains(got, `class="lang-name">C</text>`) || strings.Contains(got, `class="lang-name">C++</text>`) {
+		t.Fatalf("C and C++ should not have separate rows: %q", got)
+	}
+}
+
 func TestLanguageRadarTruncationAndEmpty(t *testing.T) {
 	agg := stats.Aggregate{
 		LanguagesTotal: 10,

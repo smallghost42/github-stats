@@ -67,13 +67,17 @@ func AggregateStats(stats *Statistics, excludeRepos, excludeLangs []string, excl
 			if glob.MatchAny(excludeLangs, language.Name) {
 				continue
 			}
-			if _, ok := sizes[language.Name]; !ok {
-				order = append(order, language.Name)
+			name := canonicalLanguageName(language.Name)
+			if _, ok := sizes[name]; !ok {
+				order = append(order, name)
 			}
 			if language.Color != nil {
-				colors[language.Name] = *language.Color
+				_, seen := colors[name]
+				if name != "C/C++" || language.Name == "C++" || !seen {
+					colors[name] = *language.Color
+				}
 			}
-			sizes[language.Name] += uint64(language.Size)
+			sizes[name] += uint64(language.Size)
 			agg.LanguagesTotal += uint64(language.Size)
 		}
 	}
@@ -93,4 +97,11 @@ func AggregateStats(stats *Statistics, excludeRepos, excludeLangs []string, excl
 	})
 
 	return agg
+}
+
+func canonicalLanguageName(name string) string {
+	if name == "C" || name == "C++" {
+		return "C/C++"
+	}
+	return name
 }

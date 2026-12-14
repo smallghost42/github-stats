@@ -76,6 +76,29 @@ func TestAggregateStatsExclusionsAndTotals(t *testing.T) {
 	}
 }
 
+func TestAggregateStatsMergesCAndCpp(t *testing.T) {
+	stats := Statistics{Repositories: []Repository{{
+		Languages: []Language{
+			{Name: "C", Size: 300, Color: strPtr("#555555")},
+			{Name: "C++", Size: 200, Color: strPtr("#f34b7d")},
+			{Name: "Go", Size: 100, Color: strPtr("#00ADD8")},
+		},
+	}}}
+	agg := AggregateStats(&stats, nil, nil, false)
+	if len(agg.Languages) != 2 {
+		t.Fatalf("languages = %+v, want C/C++ and Go", agg.Languages)
+	}
+	if agg.Languages[0].Name != "C/C++" || agg.Languages[0].Size != 500 {
+		t.Fatalf("merged language = %+v, want C/C++ with size 500", agg.Languages[0])
+	}
+	if !agg.Languages[0].HasColor || agg.Languages[0].Color != "#f34b7d" {
+		t.Fatalf("merged color = %+v, want the C++ color", agg.Languages[0])
+	}
+	if agg.LanguagesTotal != 600 {
+		t.Fatalf("languages total = %d, want 600", agg.LanguagesTotal)
+	}
+}
+
 func TestAggregateStatsPrivate(t *testing.T) {
 	stats := Statistics{Repositories: []Repository{{Name: "a/private", Private: true}}}
 	agg := AggregateStats(&stats, nil, nil, true)
@@ -96,12 +119,12 @@ func TestAggregateStatsLanguageSortTies(t *testing.T) {
 		Languages: []Language{
 			{Name: "B", Size: 10, Color: nil},
 			{Name: "A", Size: 10, Color: nil},
-			{Name: "C", Size: 20, Color: nil},
+			{Name: "Z", Size: 20, Color: nil},
 		},
 	}}}
 	agg := AggregateStats(&stats, nil, nil, false)
 	got := []string{agg.Languages[0].Name, agg.Languages[1].Name, agg.Languages[2].Name}
-	want := []string{"C", "B", "A"}
+	want := []string{"Z", "B", "A"}
 	for i := range want {
 		if got[i] != want[i] {
 			t.Fatalf("order = %v, want %v", got, want)
