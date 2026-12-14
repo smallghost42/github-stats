@@ -56,6 +56,9 @@ func run(argv, environ []string) int {
 	if args.IsSet("dump-language-radar-template") {
 		return dump(logger, assets.LanguageRadarTemplate, args.DumpLanguageRadarTemplate)
 	}
+	if args.IsSet("dump-combined-template") {
+		return dump(logger, assets.CombinedTemplate, args.DumpCombinedTemplate)
+	}
 
 	excludeRepos := splitList(args.ExcludeRepos, " ,\t\r\n|\"'")
 	excludeLangs := splitList(args.ExcludeLangs, ",\t\r\n|\"'")
@@ -115,6 +118,10 @@ func run(argv, environ []string) int {
 	if err != nil {
 		return fail(err)
 	}
+	combinedTemplate, err := loadTemplate(logger, args, "combined-template", assets.CombinedTemplate)
+	if err != nil {
+		return fail(err)
+	}
 
 	overview, err := render.Overview(agg, overviewTemplate)
 	if err != nil {
@@ -132,6 +139,10 @@ func run(argv, environ []string) int {
 	if err != nil {
 		return fail(err)
 	}
+	combined, err := render.Combined(agg, combinedTemplate)
+	if err != nil {
+		return fail(err)
+	}
 
 	outputs := []struct {
 		flag     string
@@ -143,6 +154,7 @@ func run(argv, environ []string) int {
 		{"languages-output-file", args.LanguagesOutputFile, "languages.svg", languages},
 		{"contributions-output-file", args.ContributionsOutputFile, "contributions.svg", contributions},
 		{"language-radar-output-file", args.LanguageRadarOutputFile, "language-radar.svg", languageRadar},
+		{"combined-output-file", args.CombinedOutputFile, "combined.svg", combined},
 	}
 	for _, output := range outputs {
 		path := output.fallback
@@ -274,6 +286,8 @@ func loadTemplate(logger *slog.Logger, args *cli.Args, flag string, embedded str
 		path = args.ContributionsTemplate
 	case "language-radar-template":
 		path = args.LanguageRadarTemplate
+	case "combined-template":
+		path = args.CombinedTemplate
 	}
 	data, err := readFile(logger, path)
 	if err != nil {

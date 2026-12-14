@@ -105,6 +105,8 @@ func TestUsage(t *testing.T) {
 		"--exclude-private",
 		"--max-retries max_retries",
 		"--dump-language-radar-template dump_language_radar_template",
+		"--combined-output-file combined_output_file",
+		"--dump-combined-template dump_combined_template",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("usage missing %q\n%s", want, out)
