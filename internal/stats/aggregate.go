@@ -22,6 +22,7 @@ type Aggregate struct {
 	LinesChanged        uint64
 	Views               uint64
 	Repos               uint64
+	Followers           uint64
 	Contributions       uint64
 	CommitContributions uint64
 	PRContributions     uint64
@@ -35,7 +36,8 @@ type Aggregate struct {
 // filters.
 func AggregateStats(stats *Statistics, excludeRepos, excludeLangs []string, excludePrivate bool) Aggregate {
 	agg := Aggregate{
-		Name: stats.Name,
+		Name:      stats.Name,
+		Followers: uint64(stats.Followers),
 		Contributions: uint64(stats.RepoContributions) +
 			uint64(stats.IssueContributions) +
 			uint64(stats.CommitContributions) +

@@ -9,6 +9,12 @@ import (
 	"github.com/smallghost42/github-stats/internal/template"
 )
 
+const (
+	cardWidth = 440.0
+	padX      = 28.0
+	contentW  = cardWidth - 2*padX
+)
+
 func Overview(agg stats.Aggregate, tmpl string) (string, error) {
 	return template.Fill(tmpl, map[string]template.Value{
 		"name":          template.Str(agg.Name),
@@ -18,6 +24,7 @@ func Overview(agg stats.Aggregate, tmpl string) (string, error) {
 		"lines_changed": template.Int(agg.LinesChanged),
 		"views":         template.Int(agg.Views),
 		"repos":         template.Int(agg.Repos),
+		"followers":     template.Int(agg.Followers),
 	})
 }
 
@@ -58,28 +65,18 @@ func Languages(agg stats.Aggregate, tmpl string) (string, error) {
 	})
 }
 
-func Contributions(agg stats.Aggregate, tmpl string) (string, error) {
-	const (
-		cx      = 222.0
-		cy      = 118.0
-		radius  = 62.0
-		minFrac = 0.08
-	)
-	rad := math.Pi / 180.0
+type contributionItem struct {
+	class string
+	label string
+	count uint64
+}
 
-	items := []struct {
-		label  string
-		count  uint64
-		color  string
-		angle  float64
-		lx     float64
-		ly     float64
-		anchor string
-	}{
-		{"Commits", agg.CommitContributions, "#3fb950", -90, 222, 48, "middle"},
-		{"Pull requests", agg.PRContributions, "#a371f7", 0, 292, 122, "start"},
-		{"Issues", agg.IssueContributions, "#f85149", 90, 222, 198, "middle"},
-		{"Code reviews", agg.ReviewContributions, "#ffa657", 180, 152, 122, "end"},
+func Contributions(agg stats.Aggregate, tmpl string) (string, error) {
+	items := []contributionItem{
+		{"c-commit", "COMMITS", agg.CommitContributions},
+		{"c-pr", "PRS", agg.PRContributions},
+		{"c-issue", "ISSUES", agg.IssueContributions},
+		{"c-review", "REVIEWS", agg.ReviewContributions},
 	}
 
 	var total, maxCount uint64
@@ -90,62 +87,52 @@ func Contributions(agg stats.Aggregate, tmpl string) (string, error) {
 		}
 	}
 
-	var outer [4][2]float64
-	var values [4][2]float64
-	for i, item := range items {
-		cosine := math.Cos(item.angle * rad)
-		sine := math.Sin(item.angle * rad)
-		outer[i] = [2]float64{cx + radius*cosine, cy + radius*sine}
-		frac := 0.0
-		if maxCount != 0 {
-			frac = float64(item.count) / float64(maxCount)
-		}
-		r := 0.0
-		if item.count > 0 {
-			r = math.Max(frac, minFrac) * radius
-		}
-		values[i] = [2]float64{cx + r*cosine, cy + r*sine}
-	}
+	const (
+		baseline = 146.0
+		minStem  = 6.0
+		maxStem  = 42.0
+	)
 
 	var body strings.Builder
-	for _, f := range []float64{0.25, 0.5, 0.75, 1.0} {
-		body.WriteString("<polygon class=\"grid\" points=\"")
-		for i, item := range items {
-			if i > 0 {
-				body.WriteByte(' ')
-			}
-			x := cx + f*radius*math.Cos(item.angle*rad)
-			y := cy + f*radius*math.Sin(item.angle*rad)
-			body.WriteString(pt(x, y))
-		}
-		body.WriteString("\"/>\n")
-	}
+	body.WriteString(`<text x="28" y="30" class="eyebrow">CONTRIBUTIONS</text>`)
+	body.WriteString(`<text x="412" y="30" text-anchor="end" class="eyebrow">ALL TIME</text>`)
+	fmt.Fprintf(&body, `<text x="28" y="82" class="big">%s</text>`, fmtCount(total))
+	fmt.Fprintf(&body, `<line x1="28" y1="%.0f" x2="412" y2="%.0f" class="axis"/>`, baseline, baseline)
 
-	for _, p := range outer {
-		fmt.Fprintf(&body, "<line class=\"axis\" x1=\"%s\" y1=\"%s\" x2=\"%s\" y2=\"%s\"/>\n",
-			num(cx), num(cy), num(p[0]), num(p[1]))
-	}
-
-	if maxCount > 0 {
-		body.WriteString("<polygon fill=\"#3fb950\" fill-opacity=\"0.18\" stroke=\"#3fb950\" stroke-width=\"2\" stroke-linejoin=\"round\" points=\"")
-		for i, p := range values {
-			if i > 0 {
-				body.WriteByte(' ')
-			}
-			body.WriteString(pt(p[0], p[1]))
-		}
-		body.WriteString("\"/>\n")
-	}
-
+	const column = contentW / 4
 	for i, item := range items {
-		p := values[i]
-		fmt.Fprintf(&body, "<circle cx=\"%s\" cy=\"%s\" r=\"3\" fill=\"%s\"/>\n",
-			num(p[0]), num(p[1]), item.color)
-		fmt.Fprintf(&body, "<text x=\"%s\" y=\"%s\" text-anchor=\"%s\"><tspan class=\"name\" fill=\"%s\">%s </tspan><tspan class=\"count\">%s</tspan></text>\n",
-			num(item.lx), num(item.ly), item.anchor, item.color, item.label, fmtCount(item.count))
+		cx := padX + column*float64(i) + column/2
+		if item.count > 0 && maxCount > 0 {
+			height := minStem + maxStem*math.Sqrt(float64(item.count)/float64(maxCount))
+			top := baseline - height
+			fill := item.class + "-fill"
+			fmt.Fprintf(&body, `<circle cx="%.2f" cy="%.2f" r="6" class="%s" opacity="0.14"/>`, cx, top, fill)
+			fmt.Fprintf(&body, `<line x1="%.2f" y1="%.0f" x2="%.2f" y2="%.2f" class="stem %s"/>`, cx, baseline, cx, top, item.class)
+			fmt.Fprintf(&body, `<circle cx="%.2f" cy="%.2f" r="2.6" class="%s"/>`, cx, top, fill)
+		}
+		fmt.Fprintf(&body, `<text x="%.2f" y="164" text-anchor="middle" class="value %s">%s</text>`, cx, item.class+"-fill", fmtCount(item.count))
+		fmt.Fprintf(&body, `<text x="%.2f" y="177" text-anchor="middle" class="label">%s · %s</text>`, cx, item.label, fmtShare(item.count, total))
 	}
 
-	fmt.Fprintf(&body, "<text x=\"222\" y=\"28\" text-anchor=\"middle\" class=\"total\">Total: %s</text>\n", fmtCount(total))
+	body.WriteString(`<line x1="28" y1="186" x2="412" y2="186" class="divider"/>`)
+
+	micro := []struct {
+		label string
+		value uint64
+	}{
+		{"STARS", agg.Stars},
+		{"FORKS", agg.Forks},
+		{"FOLLOWERS", agg.Followers},
+		{"REPOS", agg.Repos},
+		{"LINES", agg.LinesChanged},
+		{"VIEWS", agg.Views},
+	}
+	const microColumn = contentW / 6
+	for i, item := range micro {
+		cx := padX + microColumn*float64(i) + microColumn/2
+		fmt.Fprintf(&body, `<text x="%.2f" y="197" text-anchor="middle" class="micro-value">%s</text>`, cx, fmtCompact(item.value))
+		fmt.Fprintf(&body, `<text x="%.2f" y="207" text-anchor="middle" class="micro-label">%s</text>`, cx, item.label)
+	}
 
 	return template.Fill(tmpl, map[string]template.Value{
 		"radar_body": template.Str(body.String()),
@@ -153,110 +140,71 @@ func Contributions(agg stats.Aggregate, tmpl string) (string, error) {
 }
 
 func LanguageRadar(agg stats.Aggregate, tmpl string) (string, error) {
-	const (
-		cx        = 168.0
-		cy        = 112.0
-		radius    = 64.0
-		maxAxes   = 6
-		legendGap = 27.0
-	)
-	rad := math.Pi / 180.0
-
-	n := len(agg.Languages)
-	if n > maxAxes {
-		n = maxAxes
-	}
-
 	var body strings.Builder
-	if n == 0 {
-		body.WriteString("<text x=\"168\" y=\"116\" text-anchor=\"middle\" class=\"dim\">No language data</text>\n")
+	body.WriteString(`<text x="28" y="30" class="eyebrow">LANGUAGES</text>`)
+	body.WriteString(`<text x="412" y="30" text-anchor="end" class="eyebrow">BY FILE SIZE</text>`)
+
+	if len(agg.Languages) == 0 || agg.LanguagesTotal == 0 {
+		body.WriteString(`<text x="220" y="112" text-anchor="middle" class="dim">No language data</text>`)
 		return template.Fill(tmpl, map[string]template.Value{
 			"radar_body": template.Str(body.String()),
 		})
 	}
 
-	languages := agg.Languages[:n]
-	totalFrac := float64(agg.LanguagesTotal)
-	maxFrac := float64(languages[0].Size)
+	const (
+		maxLangs = 6
+		rowY     = 64.0
+		rowStep  = 24.0
+		barX     = 124.0
+		barWidth = 248.0
+	)
 
-	for _, f := range []float64{0.25, 0.5, 0.75, 1.0} {
-		body.WriteString("<polygon class=\"grid\" points=\"")
-		for i := 0; i < n; i++ {
-			angle := (-90 + float64(i)*360/float64(n)) * rad
-			x := cx + f*radius*math.Cos(angle)
-			y := cy + f*radius*math.Sin(angle)
-			if i > 0 {
-				body.WriteByte(' ')
-			}
-			body.WriteString(pt(x, y))
-		}
-		body.WriteString("\"/>\n")
+	type languageRow struct {
+		name     string
+		size     uint64
+		color    string
+		hasColor bool
+		isOther  bool
 	}
 
-	type item struct {
-		ox, oy, x, y, lx, ly float64
-		color                string
-		percent              float64
+	rows := make([]languageRow, 0, maxLangs)
+	for _, language := range agg.Languages {
+		rows = append(rows, languageRow{
+			name:     language.Name,
+			size:     language.Size,
+			color:    language.Color,
+			hasColor: language.HasColor,
+		})
 	}
-	items := make([]item, n)
-	var polygon strings.Builder
-	for i := 0; i < n; i++ {
-		language := languages[i]
-		size := float64(language.Size)
-		angle := (-90 + float64(i)*360/float64(n)) * rad
-		cosine := math.Cos(angle)
-		sine := math.Sin(angle)
-		frac := 0.0
-		if maxFrac != 0 {
-			frac = size / maxFrac
+	if len(rows) > maxLangs {
+		other := languageRow{name: "Other", isOther: true}
+		for _, language := range rows[maxLangs-1:] {
+			other.size += language.size
 		}
-		r := frac * radius
-		percent := 100 * size / totalFrac
-		items[i] = item{
-			ox:      cx + radius*cosine,
-			oy:      cy + radius*sine,
-			x:       cx + r*cosine,
-			y:       cy + r*sine,
-			lx:      cx + (radius+14)*cosine,
-			ly:      cy + (radius+14)*sine,
-			color:   colorOr(language),
-			percent: percent,
-		}
-		if i > 0 {
-			polygon.WriteByte(' ')
-		}
-		polygon.WriteString(pt(items[i].x, items[i].y))
+		rows = append(rows[:maxLangs-1], other)
 	}
 
-	body.WriteString("<polygon fill=\"#58a6ff\" fill-opacity=\"0.18\" stroke=\"#58a6ff\" stroke-width=\"2\" stroke-linejoin=\"round\" points=\"")
-	body.WriteString(polygon.String())
-	body.WriteString("\"/>\n")
-
-	for _, item := range items {
-		fmt.Fprintf(&body, "<line class=\"axis\" x1=\"%s\" y1=\"%s\" x2=\"%s\" y2=\"%s\"/>\n",
-			num(cx), num(cy), num(item.ox), num(item.oy))
-		fmt.Fprintf(&body, "<circle cx=\"%s\" cy=\"%s\" r=\"3\" fill=\"%s\"/>\n",
-			num(item.x), num(item.y), item.color)
-		fmt.Fprintf(&body, "<text x=\"%s\" y=\"%s\" text-anchor=\"middle\" class=\"axis-label\" fill=\"%s\"><tspan font-weight=\"600\">%.1f%%</tspan></text>\n",
-			num(item.lx), num(item.ly), item.color, item.percent)
-	}
-
-	ly0 := cy - float64(n-1)*legendGap/2
-	for i := 0; i < n; i++ {
-		language := languages[i]
-		size := float64(language.Size)
-		color := colorOr(language)
-		percent := 100 * size / totalFrac
-		y := ly0 + float64(i)*legendGap
-
-		fmt.Fprintf(&body, "<circle cx=\"290\" cy=\"%s\" r=\"3\" fill=\"%s\"/>\n", num(y-4), color)
-
-		name := language.Name
-		if len(name) > 12 {
-			name = name[:11] + "…"
+	for i, language := range rows {
+		y := rowY + float64(i)*rowStep
+		percent := 100 * float64(language.size) / float64(agg.LanguagesTotal)
+		length := barWidth * percent / 100
+		if length < 3 {
+			length = 3
 		}
-		fmt.Fprintf(&body, "<text x=\"300\" y=\"%s\" class=\"legend-name\">%s</text>\n", num(y), name)
-		fmt.Fprintf(&body, "<text x=\"425\" y=\"%s\" text-anchor=\"end\" class=\"legend-percent\">%.1f%%</text>\n", num(y), percent)
+
+		barClass, dotClass, colorAttrs := "lang-default", "lang-default-dot", ""
+		if language.isOther {
+			barClass, dotClass = "lang-other", "lang-other-dot"
+		} else if color, ok := safeColor(language.color, language.hasColor); ok {
+			barClass, dotClass = "lang-color", "lang-color-dot"
+			colorAttrs = fmt.Sprintf(` stroke="%s" fill="%s"`, color, color)
+		}
+
+		fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="track"/>`, barX, y, barX+barWidth, y)
+		fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="bar %s"%s/>`, barX, y, barX+length, y, barClass, colorAttrs)
+		fmt.Fprintf(&body, `<circle cx="%.1f" cy="%.1f" r="2.4" class="dot %s"%s/>`, barX+length, y, dotClass, colorAttrs)
+		fmt.Fprintf(&body, `<text x="28" y="%.1f" class="lang-name">%s</text>`, y+4, escape(truncate(language.name, 14)))
+		fmt.Fprintf(&body, `<text x="412" y="%.1f" text-anchor="end" class="lang-pct">%.1f%%</text>`, y+4, percent)
 	}
 
 	return template.Fill(tmpl, map[string]template.Value{
@@ -265,18 +213,22 @@ func LanguageRadar(agg stats.Aggregate, tmpl string) (string, error) {
 }
 
 func colorOr(language stats.LanguageStat) string {
-	if language.HasColor {
-		return language.Color
+	if color, ok := safeColor(language.Color, language.HasColor); ok {
+		return color
 	}
 	return "#000"
 }
 
-func num(x float64) string {
-	return fmt.Sprintf("%.1f", x)
-}
-
-func pt(x, y float64) string {
-	return fmt.Sprintf("%.1f,%.1f", x, y)
+func safeColor(value string, ok bool) (string, bool) {
+	if !ok || (len(value) != 4 && len(value) != 7) || value[0] != '#' {
+		return "", false
+	}
+	for _, c := range value[1:] {
+		if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			return "", false
+		}
+	}
+	return value, true
 }
 
 func fmtCount(n uint64) string {
@@ -296,4 +248,55 @@ func fmtCount(n uint64) string {
 		b.WriteString(s[i : i+3])
 	}
 	return b.String()
+}
+
+func fmtShare(count, total uint64) string {
+	if total == 0 || count == 0 {
+		return "0%"
+	}
+	share := 100 * float64(count) / float64(total)
+	return strings.TrimSuffix(fmt.Sprintf("%.1f", share), ".0") + "%"
+}
+
+func fmtCompact(n uint64) string {
+	unit := struct {
+		limit float64
+		label string
+	}{1, ""}
+	switch {
+	case n >= 999_500_000_000:
+		unit.limit, unit.label = 1e12, "T"
+	case n >= 999_500_000:
+		unit.limit, unit.label = 1e9, "B"
+	case n >= 999_500:
+		unit.limit, unit.label = 1e6, "M"
+	case n >= 1_000:
+		unit.limit, unit.label = 1e3, "k"
+	default:
+		return fmt.Sprintf("%d", n)
+	}
+	scaled := float64(n) / unit.limit
+	if scaled >= 100 {
+		return fmt.Sprintf("%.0f%s", scaled, unit.label)
+	}
+	return strings.TrimSuffix(fmt.Sprintf("%.1f", scaled), ".0") + unit.label
+}
+
+func truncate(s string, max int) string {
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max-1]) + "…"
+}
+
+func escape(s string) string {
+	replacer := strings.NewReplacer(
+		"&", "&amp;",
+		"<", "&lt;",
+		">", "&gt;",
+		`"`, "&quot;",
+		"'", "&#39;",
+	)
+	return replacer.Replace(s)
 }
