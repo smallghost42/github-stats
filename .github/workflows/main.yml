@@ -27,7 +27,7 @@ jobs:
 
     - name: Build
       run: |
-        go build
+        go build -o /tmp/github-stats .
 
     - name: Test
       run: |
@@ -40,10 +40,12 @@ jobs:
         # Push generated files to the generated branch
         git pull
         git checkout generated || git checkout -b generated
+        # Drop the stale binary previously tracked on this branch
+        git rm -f --ignore-unmatch github-stats
 
     - name: Generate images
       run: |
-        ./github-stats
+        /tmp/github-stats
       env:
         ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
         EXCLUDE_REPOS: ${{ secrets.EXCLUDE_REPOS }}
