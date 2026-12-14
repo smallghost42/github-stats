@@ -57,7 +57,8 @@ are described [below](#additions-in-this-fork).
 - **Minimal languages card.** `language-radar.svg` is now a line list: the top
   five languages plus an aggregated `Other` row, each drawn as a thin track, a
   colored line, and an end dot. Percentages are each language's **true** share
-  of all language bytes and are printed next to the row.
+  of all language bytes and are printed next to the row. C and C++ are combined
+  into a single `C/C++` row before the top five is chosen.
 - **Followers.** The follower count is now fetched from the GitHub API and is
   available in the raw JSON output and on the contributions card.
 - **One-row profile layout.** Both cards are designed to sit side by side at
