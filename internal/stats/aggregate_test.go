@@ -7,6 +7,7 @@ func strPtr(s string) *string { return &s }
 func TestAggregateStatsExclusionsAndTotals(t *testing.T) {
 	stats := Statistics{
 		Name:                "Alice",
+		Followers:           9,
 		RepoContributions:   1,
 		IssueContributions:  2,
 		CommitContributions: 3,
@@ -50,6 +51,9 @@ func TestAggregateStatsExclusionsAndTotals(t *testing.T) {
 	}
 	if agg.Contributions != 15 {
 		t.Fatalf("contributions = %d, want 15", agg.Contributions)
+	}
+	if agg.Followers != 9 {
+		t.Fatalf("followers = %d, want 9", agg.Followers)
 	}
 	if agg.CommitContributions != 3 || agg.PRContributions != 4 || agg.IssueContributions != 2 || agg.ReviewContributions != 5 {
 		t.Fatalf("unexpected contribution breakdown: %+v", agg)

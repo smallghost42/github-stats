@@ -16,12 +16,13 @@ func TestOverview(t *testing.T) {
 		LinesChanged:  4,
 		Views:         5,
 		Repos:         6,
+		Followers:     7,
 	}
-	got, err := Overview(agg, "{{ name }}|{{ stars }}|{{ forks }}|{{ contributions }}|{{ lines_changed }}|{{ views }}|{{ repos }}")
+	got, err := Overview(agg, "{{ name }}|{{ stars }}|{{ forks }}|{{ contributions }}|{{ lines_changed }}|{{ views }}|{{ repos }}|{{ followers }}")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "Alice|1,234,567|2|3|4|5|6"
+	want := "Alice|1,234,567|2|3|4|5|6|7"
 	if got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
@@ -65,26 +66,33 @@ func TestContributions(t *testing.T) {
 		PRContributions:     1,
 		IssueContributions:  0,
 		ReviewContributions: 1,
+		Stars:               12345,
+		Forks:               42,
+		Followers:           7,
+		LinesChanged:        2400000,
+		Views:               980,
 	}
 	got, err := Contributions(agg, "{{ radar_body }}")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"<polygon class=\"grid\"",
-		"<polygon fill=\"#3fb950\"",
-		"Total: 1,002",
-		`<tspan class="name" fill="#3fb950">Commits </tspan><tspan class="count">1,000</tspan>`,
+		`class="big">1,002</text>`,
+		`class="stem c-commit"`,
+		`class="stem c-pr"`,
+		`class="stem c-review"`,
+		`class="value c-commit-fill">1,000</text>`,
+		`class="value c-issue-fill">0</text>`,
+		`class="label">COMMITS · 99.8%</text>`,
+		`class="label">PRS · 0.1%</text>`,
+		`class="micro-value">12.3k</text>`,
+		`class="micro-label">FOLLOWERS</text>`,
+		`class="micro-label">REPOS</text>`,
+		`class="micro-value">2.4M</text>`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in %q", want, got)
 		}
-	}
-	if !strings.Contains(got, `<tspan class="name" fill="#f85149">Issues </tspan><tspan class="count">0</tspan>`) {
-		t.Fatalf("zero issue count should still be rendered: %q", got)
-	}
-	if strings.Count(got, "<polygon fill=\"#3fb950\"") != 1 {
-		t.Fatalf("expected exactly one value polygon: %q", got)
 	}
 }
 
@@ -93,10 +101,10 @@ func TestContributionsAllZero(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, "<polygon fill=\"#3fb950\"") {
-		t.Fatalf("no value polygon expected when all counts are zero: %q", got)
+	if strings.Contains(got, `class="stem `) {
+		t.Fatalf("no contribution segments expected when all counts are zero: %q", got)
 	}
-	if !strings.Contains(got, "Total: 0") {
+	if !strings.Contains(got, `class="big">0</text>`) {
 		t.Fatalf("missing zero total: %q", got)
 	}
 }
@@ -113,17 +121,20 @@ func TestLanguageRadar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got, ">75.0%</tspan>") || !strings.Contains(got, ">25.0%</tspan>") {
+	if !strings.Contains(got, ">75.0%</text>") || !strings.Contains(got, ">25.0%</text>") {
 		t.Fatalf("unexpected percentages: %q", got)
 	}
-	if !strings.Contains(got, `class="legend-name">JavaScript</text>`) {
+	if !strings.Contains(got, `class="lang-name">JavaScript</text>`) {
 		t.Fatalf("JavaScript should not be truncated: %q", got)
 	}
-	if !strings.Contains(got, `class="legend-name">Rust</text>`) {
-		t.Fatalf("missing Rust legend: %q", got)
+	if !strings.Contains(got, `class="lang-name">Rust</text>`) {
+		t.Fatalf("missing Rust label: %q", got)
 	}
-	if !strings.Contains(got, `<circle cx="290" cy="94.5"`) {
-		t.Fatalf("unexpected legend layout: %q", got)
+	if !strings.Contains(got, `x2="310.0"`) {
+		t.Fatalf("unexpected JavaScript bar length: %q", got)
+	}
+	if !strings.Contains(got, `stroke="#f1e05a"`) {
+		t.Fatalf("missing language color: %q", got)
 	}
 }
 
@@ -148,7 +159,7 @@ func TestLanguageRadarTruncationAndEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(got, "ABCDEFGHIJK…") {
+	if !strings.Contains(got, "ABCDEFGHIJKLM…") {
 		t.Fatalf("expected ellipsis truncation: %q", got)
 	}
 
@@ -161,7 +172,7 @@ func TestLanguageRadarTruncationAndEmpty(t *testing.T) {
 	}
 }
 
-func TestLanguageRadarMaxAxes(t *testing.T) {
+func TestLanguageRadarCollapsesToOther(t *testing.T) {
 	agg := stats.Aggregate{LanguagesTotal: 21}
 	for i := 0; i < 7; i++ {
 		agg.Languages = append(agg.Languages, stats.LanguageStat{Name: string(rune('A' + i)), Size: 3})
@@ -170,7 +181,66 @@ func TestLanguageRadarMaxAxes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(got, ">G</text>") {
-		t.Fatalf("seventh axis should be omitted: %q", got)
+	if strings.Contains(got, `class="lang-name">F</text>`) || strings.Contains(got, `class="lang-name">G</text>`) {
+		t.Fatalf("languages past the top five should be collapsed: %q", got)
+	}
+	if !strings.Contains(got, `class="lang-name">Other</text>`) {
+		t.Fatalf("expected an Other row: %q", got)
+	}
+	if !strings.Contains(got, ">28.6%</text>") {
+		t.Fatalf("unexpected Other share: %q", got)
+	}
+}
+
+func TestLanguageRadarRejectsBadColor(t *testing.T) {
+	agg := stats.Aggregate{
+		LanguagesTotal: 10,
+		Languages:      []stats.LanguageStat{{Name: "Evil", Size: 10, Color: `red" onload="alert(1)`, HasColor: true}},
+	}
+	got, err := LanguageRadar(agg, "{{ radar_body }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "onload") {
+		t.Fatalf("unsafe color leaked into the SVG: %q", got)
+	}
+	if !strings.Contains(got, "lang-default") {
+		t.Fatalf("expected fallback color class: %q", got)
+	}
+}
+
+func TestLanguageRadarEscapesName(t *testing.T) {
+	agg := stats.Aggregate{
+		LanguagesTotal: 10,
+		Languages:      []stats.LanguageStat{{Name: `<script>`, Size: 10}},
+	}
+	got, err := LanguageRadar(agg, "{{ radar_body }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "<script>") {
+		t.Fatalf("unescaped language name leaked into the SVG: %q", got)
+	}
+	if !strings.Contains(got, "&lt;script&gt;") {
+		t.Fatalf("expected escaped language name: %q", got)
+	}
+}
+
+func TestFmtCompact(t *testing.T) {
+	cases := map[uint64]string{
+		0:            "0",
+		999:          "999",
+		1000:         "1k",
+		12345:        "12.3k",
+		999499:       "999k",
+		999500:       "1M",
+		2400000:      "2.4M",
+		999500000:    "1B",
+		999500000000: "1T",
+	}
+	for input, want := range cases {
+		if got := fmtCompact(input); got != want {
+			t.Fatalf("fmtCompact(%d) = %q, want %q", input, got, want)
+		}
 	}
 }
