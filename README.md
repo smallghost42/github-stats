@@ -2,7 +2,7 @@
 
 Generate theme-aware SVG statistics cards for your GitHub profile with GitHub Actions.
 
-This project collects profile and repository data — including private repositories and repositories you contribute to but do not own — and renders four cards plus a JSON dump. It is a Go rewrite of the original [`jstrieb/github-stats`](https://github.com/jstrieb/github-stats) template.
+This project collects profile and repository data — including private repositories and repositories you contribute to but do not own — and renders five cards plus a JSON dump. It is a Go rewrite of the original [`jstrieb/github-stats`](https://github.com/jstrieb/github-stats) template.
 
 ## Cards
 
@@ -12,15 +12,16 @@ This project collects profile and repository data — including private reposito
 | `languages.svg` | Full language breakdown by bytes. |
 | `contributions.svg` | All-time contribution total, split into commits, pull requests, issues, and reviews, with a footer for stars, forks, followers, repositories, lines changed, and views. |
 | `language-radar.svg` | Top five languages plus `Other`, with true byte shares. C and C++ are combined into `C/C++`. |
+| `combined.svg` | Contributions and languages side by side in one wide card. |
 
-Every card has light and dark variants. The two line cards (`contributions.svg` and `language-radar.svg`) have transparent backgrounds and export cleanly to PNG.
+Every card has light and dark variants. The three line cards (`contributions.svg`, `language-radar.svg`, and `combined.svg`) have transparent backgrounds and export cleanly to PNG.
 
 ## Features
 
 - Runs entirely in GitHub Actions; no server required.
 - Includes private repositories through your own access token.
 - Theme-aware output using GitHub's `#gh-dark-mode-only` and `#gh-light-mode-only` fragments.
-- Minimal, borderless contribution and language cards.
+- Minimal, borderless contribution and language cards, including a combined wide card.
 - JSON output for custom analysis.
 - Regenerates on a schedule and on demand.
 
@@ -39,7 +40,16 @@ The workflow also runs every 24 hours. Generated files are committed to the `gen
 
 ### Profile layout
 
-Put the two line cards side by side:
+Use the combined card on its own:
+
+```html
+<div align="center">
+  <img src="https://github.com/[USERNAME]/github-stats/blob/generated/combined.svg#gh-dark-mode-only" alt="Contributions and language breakdown" width="100%" />
+  <img src="https://github.com/[USERNAME]/github-stats/blob/generated/combined.svg#gh-light-mode-only" alt="Contributions and language breakdown" width="100%" />
+</div>
+```
+
+Or put the two line cards side by side:
 
 ```html
 <div align="center">
@@ -55,8 +65,9 @@ Replace `[USERNAME]` with your GitHub username. The other cards (`overview.svg` 
 ### Transparent PNG
 
 ```bash
-rsvg-convert -w 880 -h 420 --keep-aspect-ratio contributions.svg -o contributions.png
-rsvg-convert -w 880 -h 420 --keep-aspect-ratio language-radar.svg -o language-radar.png
+rsvg-convert -w 880 -h 440 --keep-aspect-ratio contributions.svg -o contributions.png
+rsvg-convert -w 880 -h 440 --keep-aspect-ratio language-radar.svg -o language-radar.png
+rsvg-convert -w 1520 -h 440 --keep-aspect-ratio combined.svg -o combined.png
 ```
 
 ## Configuration
@@ -91,7 +102,7 @@ Render the cards from JSON without calling the API:
 ./github-stats --json-input-file stats.json --silent
 ```
 
-Useful output flags: `--overview-output-file`, `--languages-output-file`, `--contributions-output-file`, and `--language-radar-output-file`.
+Useful output flags: `--overview-output-file`, `--languages-output-file`, `--contributions-output-file`, `--language-radar-output-file`, and `--combined-output-file`.
 
 Release binaries are built from tags by the release workflow.
 

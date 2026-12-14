@@ -109,6 +109,22 @@ func TestContributionsAllZero(t *testing.T) {
 	}
 }
 
+func TestContributionsFooterSpacing(t *testing.T) {
+	got, err := Contributions(stats.Aggregate{Stars: 1}, "{{ radar_body }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`y1="184.0"`,
+		`y="201.0"`,
+		`y="213.0"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing footer coordinate %q in %q", want, got)
+		}
+	}
+}
+
 func TestLanguageRadar(t *testing.T) {
 	agg := stats.Aggregate{
 		LanguagesTotal: 400,
@@ -159,6 +175,47 @@ func TestLanguageRadarMergesCAndCpp(t *testing.T) {
 	}
 	if strings.Contains(got, `class="lang-name">C</text>`) || strings.Contains(got, `class="lang-name">C++</text>`) {
 		t.Fatalf("C and C++ should not have separate rows: %q", got)
+	}
+}
+
+func TestCombined(t *testing.T) {
+	agg := stats.Aggregate{
+		CommitContributions: 100,
+		PRContributions:     10,
+		Stars:               12345,
+		LinesChanged:        2400000,
+		LanguagesTotal:      600,
+		Languages: []stats.LanguageStat{
+			{Name: "Go", Size: 450, Color: "#00ADD8", HasColor: true},
+			{Name: "Rust", Size: 150},
+		},
+	}
+	got, err := Combined(agg, "{{ combined_body }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`class="eyebrow">CONTRIBUTIONS</text>`,
+		`class="eyebrow">LANGUAGES</text>`,
+		`class="eyebrow">BY FILE SIZE</text>`,
+		`class="vdivider"`,
+		`class="micro-value">12.3k</text>`,
+		`class="lang-name">Go</text>`,
+		`class="lang-pct">75.0%</text>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+}
+
+func TestCombinedEmptyLanguages(t *testing.T) {
+	got, err := Combined(stats.Aggregate{}, "{{ combined_body }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "No language data") {
+		t.Fatalf("missing empty language state: %q", got)
 	}
 }
 

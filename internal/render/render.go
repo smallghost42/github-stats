@@ -9,12 +9,6 @@ import (
 	"github.com/smallghost42/github-stats/internal/template"
 )
 
-const (
-	cardWidth = 440.0
-	padX      = 28.0
-	contentW  = cardWidth - 2*padX
-)
-
 func Overview(agg stats.Aggregate, tmpl string) (string, error) {
 	return template.Fill(tmpl, map[string]template.Value{
 		"name":          template.Str(agg.Name),
@@ -71,7 +65,43 @@ type contributionItem struct {
 	count uint64
 }
 
+type contributionLayout struct {
+	x0, x1      float64
+	titleY      float64
+	heroY       float64
+	baselineY   float64
+	valueY      float64
+	labelY      float64
+	dividerY    float64
+	microValueY float64
+	microLabelY float64
+}
+
+type languageLayout struct {
+	x0, x1   float64
+	headerY  float64
+	rowY     float64
+	rowStep  float64
+	barX     float64
+	barWidth float64
+	nameMax  int
+	pctX     float64
+}
+
 func Contributions(agg stats.Aggregate, tmpl string) (string, error) {
+	body := contributionBody(agg, contributionLayout{
+		x0: 28, x1: 412,
+		titleY: 30, heroY: 82, baselineY: 146,
+		valueY: 164, labelY: 177,
+		dividerY:    184,
+		microValueY: 201, microLabelY: 213,
+	})
+	return template.Fill(tmpl, map[string]template.Value{
+		"radar_body": template.Str(body),
+	})
+}
+
+func contributionBody(agg stats.Aggregate, l contributionLayout) string {
 	items := []contributionItem{
 		{"c-commit", "COMMITS", agg.CommitContributions},
 		{"c-pr", "PRS", agg.PRContributions},
@@ -88,33 +118,32 @@ func Contributions(agg stats.Aggregate, tmpl string) (string, error) {
 	}
 
 	const (
-		baseline = 146.0
-		minStem  = 6.0
-		maxStem  = 42.0
+		minStem = 6.0
+		maxStem = 42.0
 	)
 
 	var body strings.Builder
-	body.WriteString(`<text x="28" y="30" class="eyebrow">CONTRIBUTIONS</text>`)
-	body.WriteString(`<text x="412" y="30" text-anchor="end" class="eyebrow">ALL TIME</text>`)
-	fmt.Fprintf(&body, `<text x="28" y="82" class="big">%s</text>`, fmtCount(total))
-	fmt.Fprintf(&body, `<line x1="28" y1="%.0f" x2="412" y2="%.0f" class="axis"/>`, baseline, baseline)
+	fmt.Fprintf(&body, `<text x="%.1f" y="%.1f" class="eyebrow">CONTRIBUTIONS</text>`, l.x0, l.titleY)
+	fmt.Fprintf(&body, `<text x="%.1f" y="%.1f" text-anchor="end" class="eyebrow">ALL TIME</text>`, l.x1, l.titleY)
+	fmt.Fprintf(&body, `<text x="%.1f" y="%.1f" class="big">%s</text>`, l.x0, l.heroY, fmtCount(total))
+	fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="axis"/>`, l.x0, l.baselineY, l.x1, l.baselineY)
 
-	const column = contentW / 4
+	column := (l.x1 - l.x0) / 4
 	for i, item := range items {
-		cx := padX + column*float64(i) + column/2
+		cx := l.x0 + column*float64(i) + column/2
 		if item.count > 0 && maxCount > 0 {
 			height := minStem + maxStem*math.Sqrt(float64(item.count)/float64(maxCount))
-			top := baseline - height
+			top := l.baselineY - height
 			fill := item.class + "-fill"
 			fmt.Fprintf(&body, `<circle cx="%.2f" cy="%.2f" r="6" class="%s" opacity="0.14"/>`, cx, top, fill)
-			fmt.Fprintf(&body, `<line x1="%.2f" y1="%.0f" x2="%.2f" y2="%.2f" class="stem %s"/>`, cx, baseline, cx, top, item.class)
+			fmt.Fprintf(&body, `<line x1="%.2f" y1="%.1f" x2="%.2f" y2="%.2f" class="stem %s"/>`, cx, l.baselineY, cx, top, item.class)
 			fmt.Fprintf(&body, `<circle cx="%.2f" cy="%.2f" r="2.6" class="%s"/>`, cx, top, fill)
 		}
-		fmt.Fprintf(&body, `<text x="%.2f" y="164" text-anchor="middle" class="value %s">%s</text>`, cx, item.class+"-fill", fmtCount(item.count))
-		fmt.Fprintf(&body, `<text x="%.2f" y="177" text-anchor="middle" class="label">%s · %s</text>`, cx, item.label, fmtShare(item.count, total))
+		fmt.Fprintf(&body, `<text x="%.2f" y="%.1f" text-anchor="middle" class="value %s">%s</text>`, cx, l.valueY, item.class+"-fill", fmtCount(item.count))
+		fmt.Fprintf(&body, `<text x="%.2f" y="%.1f" text-anchor="middle" class="label">%s · %s</text>`, cx, l.labelY, item.label, fmtShare(item.count, total))
 	}
 
-	body.WriteString(`<line x1="28" y1="186" x2="412" y2="186" class="divider"/>`)
+	fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="divider"/>`, l.x0, l.dividerY, l.x1, l.dividerY)
 
 	micro := []struct {
 		label string
@@ -127,37 +156,39 @@ func Contributions(agg stats.Aggregate, tmpl string) (string, error) {
 		{"LINES", agg.LinesChanged},
 		{"VIEWS", agg.Views},
 	}
-	const microColumn = contentW / 6
+	microColumn := (l.x1 - l.x0) / 6
 	for i, item := range micro {
-		cx := padX + microColumn*float64(i) + microColumn/2
-		fmt.Fprintf(&body, `<text x="%.2f" y="197" text-anchor="middle" class="micro-value">%s</text>`, cx, fmtCompact(item.value))
-		fmt.Fprintf(&body, `<text x="%.2f" y="207" text-anchor="middle" class="micro-label">%s</text>`, cx, item.label)
+		cx := l.x0 + microColumn*float64(i) + microColumn/2
+		fmt.Fprintf(&body, `<text x="%.2f" y="%.1f" text-anchor="middle" class="micro-value">%s</text>`, cx, l.microValueY, fmtCompact(item.value))
+		fmt.Fprintf(&body, `<text x="%.2f" y="%.1f" text-anchor="middle" class="micro-label">%s</text>`, cx, l.microLabelY, item.label)
 	}
 
-	return template.Fill(tmpl, map[string]template.Value{
-		"radar_body": template.Str(body.String()),
-	})
+	return body.String()
 }
 
 func LanguageRadar(agg stats.Aggregate, tmpl string) (string, error) {
+	body := languageBody(agg, languageLayout{
+		x0: 28, x1: 412, headerY: 30,
+		rowY: 66, rowStep: 26,
+		barX: 124, barWidth: 248,
+		nameMax: 14, pctX: 412,
+	})
+	return template.Fill(tmpl, map[string]template.Value{
+		"radar_body": template.Str(body),
+	})
+}
+
+func languageBody(agg stats.Aggregate, l languageLayout) string {
 	var body strings.Builder
-	body.WriteString(`<text x="28" y="30" class="eyebrow">LANGUAGES</text>`)
-	body.WriteString(`<text x="412" y="30" text-anchor="end" class="eyebrow">BY FILE SIZE</text>`)
+	fmt.Fprintf(&body, `<text x="%.1f" y="%.1f" class="eyebrow">LANGUAGES</text>`, l.x0, l.headerY)
+	fmt.Fprintf(&body, `<text x="%.1f" y="%.1f" text-anchor="end" class="eyebrow">BY FILE SIZE</text>`, l.x1, l.headerY)
 
 	if len(agg.Languages) == 0 || agg.LanguagesTotal == 0 {
-		body.WriteString(`<text x="220" y="112" text-anchor="middle" class="dim">No language data</text>`)
-		return template.Fill(tmpl, map[string]template.Value{
-			"radar_body": template.Str(body.String()),
-		})
+		fmt.Fprintf(&body, `<text x="%.1f" y="112" text-anchor="middle" class="dim">No language data</text>`, (l.x0+l.x1)/2)
+		return body.String()
 	}
 
-	const (
-		maxLangs = 6
-		rowY     = 64.0
-		rowStep  = 24.0
-		barX     = 124.0
-		barWidth = 248.0
-	)
+	const maxLangs = 6
 
 	type languageRow struct {
 		name     string
@@ -185,9 +216,9 @@ func LanguageRadar(agg stats.Aggregate, tmpl string) (string, error) {
 	}
 
 	for i, language := range rows {
-		y := rowY + float64(i)*rowStep
+		y := l.rowY + float64(i)*l.rowStep
 		percent := 100 * float64(language.size) / float64(agg.LanguagesTotal)
-		length := barWidth * percent / 100
+		length := l.barWidth * percent / 100
 		if length < 3 {
 			length = 3
 		}
@@ -200,15 +231,34 @@ func LanguageRadar(agg stats.Aggregate, tmpl string) (string, error) {
 			colorAttrs = fmt.Sprintf(` stroke="%s" fill="%s"`, color, color)
 		}
 
-		fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="track"/>`, barX, y, barX+barWidth, y)
-		fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="bar %s"%s/>`, barX, y, barX+length, y, barClass, colorAttrs)
-		fmt.Fprintf(&body, `<circle cx="%.1f" cy="%.1f" r="2.4" class="dot %s"%s/>`, barX+length, y, dotClass, colorAttrs)
-		fmt.Fprintf(&body, `<text x="28" y="%.1f" class="lang-name">%s</text>`, y+4, escape(truncate(language.name, 14)))
-		fmt.Fprintf(&body, `<text x="412" y="%.1f" text-anchor="end" class="lang-pct">%.1f%%</text>`, y+4, percent)
+		fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="track"/>`, l.barX, y, l.barX+l.barWidth, y)
+		fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" class="bar %s"%s/>`, l.barX, y, l.barX+length, y, barClass, colorAttrs)
+		fmt.Fprintf(&body, `<circle cx="%.1f" cy="%.1f" r="2.4" class="dot %s"%s/>`, l.barX+length, y, dotClass, colorAttrs)
+		fmt.Fprintf(&body, `<text x="%.1f" y="%.1f" class="lang-name">%s</text>`, l.x0, y+4, escape(truncate(language.name, l.nameMax)))
+		fmt.Fprintf(&body, `<text x="%.1f" y="%.1f" text-anchor="end" class="lang-pct">%.1f%%</text>`, l.pctX, y+4, percent)
 	}
 
+	return body.String()
+}
+
+func Combined(agg stats.Aggregate, tmpl string) (string, error) {
+	var body strings.Builder
+	body.WriteString(contributionBody(agg, contributionLayout{
+		x0: 24, x1: 432,
+		titleY: 30, heroY: 82, baselineY: 146,
+		valueY: 164, labelY: 177,
+		dividerY:    184,
+		microValueY: 201, microLabelY: 213,
+	}))
+	body.WriteString(`<line x1="452" y1="30" x2="452" y2="200" class="vdivider"/>`)
+	body.WriteString(languageBody(agg, languageLayout{
+		x0: 472, x1: 736, headerY: 30,
+		rowY: 66, rowStep: 26,
+		barX: 560, barWidth: 104,
+		nameMax: 12, pctX: 736,
+	}))
 	return template.Fill(tmpl, map[string]template.Value{
-		"radar_body": template.Str(body.String()),
+		"combined_body": template.Str(body.String()),
 	})
 }
 

@@ -13,3 +13,6 @@ var ContributionsTemplate string
 
 //go:embed templates/language_radar.svg
 var LanguageRadarTemplate string
+
+//go:embed templates/combined.svg
+var CombinedTemplate string

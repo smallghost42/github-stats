@@ -29,16 +29,19 @@ type Args struct {
 	LanguagesOutputFile       string `cli:"languages-output-file"`
 	ContributionsOutputFile   string `cli:"contributions-output-file"`
 	LanguageRadarOutputFile   string `cli:"language-radar-output-file"`
+	CombinedOutputFile        string `cli:"combined-output-file"`
 	OverviewTemplate          string `cli:"overview-template"`
 	LanguagesTemplate         string `cli:"languages-template"`
 	ContributionsTemplate     string `cli:"contributions-template"`
 	LanguageRadarTemplate     string `cli:"language-radar-template"`
+	CombinedTemplate          string `cli:"combined-template"`
 	MaxRetries                uint64 `cli:"max-retries" default:"25"`
 	Version                   bool   `cli:"version"`
 	DumpOverviewTemplate      string `cli:"dump-overview-template"`
 	DumpLanguagesTemplate     string `cli:"dump-languages-template"`
 	DumpContributionsTemplate string `cli:"dump-contributions-template"`
 	DumpLanguageRadarTemplate string `cli:"dump-language-radar-template"`
+	DumpCombinedTemplate      string `cli:"dump-combined-template"`
 
 	seen map[string]bool
 }
