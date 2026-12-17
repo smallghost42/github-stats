@@ -10,16 +10,16 @@ This project collects profile and repository data — including private reposito
 | --- | --- |
 | `contributions.svg` | All-time contribution total, split into commits, pull requests, issues, and reviews, with a footer for stars, forks, followers, repositories, lines changed, and views. |
 | `language-radar.svg` | Top five languages plus `Other`, with true byte shares. C and C++ are combined into `C/C++`. |
-| `combined.svg` | Contributions and languages side by side in one wide pixel-art card with dithered corners, sparkles, and a welcome banner. |
+| `combined.svg` | Contributions and languages side by side in one wide card with a soft aura, fading dot grid, and a banner. |
 
-Every card has light and dark theme variants. All three cards are transparent; the combined card adds a pixel-art texture (dithered corners, sparkles, welcome banner) that blends into the GitHub README container. All three export cleanly to PNG.
+Every card has light and dark theme variants. All three cards are transparent; the combined card adds a soft aura, a dot grid that fades before the edges, and a banner, so it blends into the GitHub README container. All three export cleanly to PNG.
 
 ## Features
 
 - Runs entirely in GitHub Actions; no server required.
 - Includes private repositories through your own access token.
 - Theme-aware output using GitHub's `#gh-dark-mode-only` and `#gh-light-mode-only` fragments.
-- Minimal, borderless contribution and language cards, plus a combined wide pixel-art card with dithered corners and a welcome banner.
+- Minimal, borderless contribution and language cards, plus a combined wide card with a fading dot grid, soft aura, and banner.
 - JSON output for custom analysis.
 - Regenerates on a schedule and on demand.
 

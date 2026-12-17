@@ -170,13 +170,14 @@ func TestCombinedTemplateTextureAndBadge(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`id="bgDither"`,
+		`id="modernDotGrid"`,
+		`id="gridMask"`,
+		`id="topAura"`,
 		`id="pixelDither"`,
 		`id="gh-dark-mode-only"`,
 		`#gh-dark-mode-only:target .val-main`,
-		`WELCOME TO MY GITHUB`,
-		`class="sparkle"`,
-		`mask="url(#maskTL)"`,
+		`KUBECTL GET STATS`,
+		`class="accent-dim"`,
 		`width="880" height="310"`,
 	} {
 		if !strings.Contains(got, want) {
