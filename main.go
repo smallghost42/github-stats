@@ -44,12 +44,6 @@ func run(argv, environ []string) int {
 		return 0
 	}
 
-	if args.IsSet("dump-overview-template") {
-		return dump(logger, assets.OverviewTemplate, args.DumpOverviewTemplate)
-	}
-	if args.IsSet("dump-languages-template") {
-		return dump(logger, assets.LanguagesTemplate, args.DumpLanguagesTemplate)
-	}
 	if args.IsSet("dump-contributions-template") {
 		return dump(logger, assets.ContributionsTemplate, args.DumpContributionsTemplate)
 	}
@@ -102,14 +96,6 @@ func run(argv, environ []string) int {
 
 	agg := stats.AggregateStats(&statistics, excludeRepos, excludeLangs, args.ExcludePrivate)
 
-	overviewTemplate, err := loadTemplate(logger, args, "overview-template", assets.OverviewTemplate)
-	if err != nil {
-		return fail(err)
-	}
-	languagesTemplate, err := loadTemplate(logger, args, "languages-template", assets.LanguagesTemplate)
-	if err != nil {
-		return fail(err)
-	}
 	contributionsTemplate, err := loadTemplate(logger, args, "contributions-template", assets.ContributionsTemplate)
 	if err != nil {
 		return fail(err)
@@ -123,14 +109,6 @@ func run(argv, environ []string) int {
 		return fail(err)
 	}
 
-	overview, err := render.Overview(agg, overviewTemplate)
-	if err != nil {
-		return fail(err)
-	}
-	languages, err := render.Languages(agg, languagesTemplate)
-	if err != nil {
-		return fail(err)
-	}
 	contributions, err := render.Contributions(agg, contributionsTemplate)
 	if err != nil {
 		return fail(err)
@@ -150,8 +128,6 @@ func run(argv, environ []string) int {
 		fallback string
 		data     string
 	}{
-		{"overview-output-file", args.OverviewOutputFile, "overview.svg", overview},
-		{"languages-output-file", args.LanguagesOutputFile, "languages.svg", languages},
 		{"contributions-output-file", args.ContributionsOutputFile, "contributions.svg", contributions},
 		{"language-radar-output-file", args.LanguageRadarOutputFile, "language-radar.svg", languageRadar},
 		{"combined-output-file", args.CombinedOutputFile, "combined.svg", combined},
@@ -278,10 +254,6 @@ func loadTemplate(logger *slog.Logger, args *cli.Args, flag string, embedded str
 	}
 	var path string
 	switch flag {
-	case "overview-template":
-		path = args.OverviewTemplate
-	case "languages-template":
-		path = args.LanguagesTemplate
 	case "contributions-template":
 		path = args.ContributionsTemplate
 	case "language-radar-template":

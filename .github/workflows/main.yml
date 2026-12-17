@@ -40,8 +40,8 @@ jobs:
         # Push generated files to the generated branch
         git pull
         git checkout generated || git checkout -b generated
-        # Drop the stale binary previously tracked on this branch
-        git rm -f --ignore-unmatch github-stats
+        # Drop the stale binary and legacy cards previously tracked on this branch
+        git rm -f --ignore-unmatch github-stats overview.svg languages.svg
 
     - name: Generate images
       run: |
