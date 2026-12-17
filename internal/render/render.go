@@ -9,56 +9,6 @@ import (
 	"github.com/smallghost42/github-stats/internal/template"
 )
 
-func Overview(agg stats.Aggregate, tmpl string) (string, error) {
-	return template.Fill(tmpl, map[string]template.Value{
-		"name":          template.Str(agg.Name),
-		"stars":         template.Int(agg.Stars),
-		"forks":         template.Int(agg.Forks),
-		"contributions": template.Int(agg.Contributions),
-		"lines_changed": template.Int(agg.LinesChanged),
-		"views":         template.Int(agg.Views),
-		"repos":         template.Int(agg.Repos),
-		"followers":     template.Int(agg.Followers),
-	})
-}
-
-func Languages(agg stats.Aggregate, tmpl string) (string, error) {
-	var progress strings.Builder
-	var items strings.Builder
-
-	for i, language := range agg.Languages {
-		color := colorOr(language)
-		percent := 0.0
-		if agg.LanguagesTotal != 0 {
-			percent = 100 * float64(language.Size) / float64(agg.LanguagesTotal)
-		}
-
-		fmt.Fprintf(&progress, "<span style=\"\n  background-color: %s; \n  width: %.3f%%;\n\" class=\"progress-item\"></span>", color, percent)
-		fmt.Fprintf(&items, `<li style="animation-delay: %dms;">
-  <svg 
-      xmlns="http://www.w3.org/2000/svg" 
-      class="octicon"
-      style="fill: %s;" 
-      viewBox="0 0 16 16" 
-      version="1.1" 
-      width="16" 
-      height="16"
-  ><path 
-      fill-rule="evenodd" 
-      d="M8 4a4 4 0 100 8 4 4 0 000-8z"
-  ></path></svg>
-  <span class="lang">%s</span>
-  <span class="percent">%.2f%%</span>
-</li>
-`, (i+1)*150, color, language.Name, percent)
-	}
-
-	return template.Fill(tmpl, map[string]template.Value{
-		"progress":  template.Str(progress.String()),
-		"lang_list": template.Str(items.String()),
-	})
-}
-
 type contributionItem struct {
 	class string
 	label string
@@ -188,7 +138,7 @@ func languageBody(agg stats.Aggregate, l languageLayout) string {
 		return body.String()
 	}
 
-	const maxLangs = 6
+	const maxNamed = 5
 
 	type languageRow struct {
 		name     string
@@ -198,7 +148,7 @@ func languageBody(agg stats.Aggregate, l languageLayout) string {
 		isOther  bool
 	}
 
-	rows := make([]languageRow, 0, maxLangs)
+	rows := make([]languageRow, 0, maxNamed+1)
 	for _, language := range agg.Languages {
 		rows = append(rows, languageRow{
 			name:     language.Name,
@@ -207,12 +157,12 @@ func languageBody(agg stats.Aggregate, l languageLayout) string {
 			hasColor: language.HasColor,
 		})
 	}
-	if len(rows) > maxLangs {
+	if len(rows) > maxNamed {
 		other := languageRow{name: "Other", isOther: true}
-		for _, language := range rows[maxLangs-1:] {
+		for _, language := range rows[maxNamed:] {
 			other.size += language.size
 		}
-		rows = append(rows[:maxLangs-1], other)
+		rows = append(rows[:maxNamed], other)
 	}
 
 	for i, language := range rows {
@@ -242,31 +192,162 @@ func languageBody(agg stats.Aggregate, l languageLayout) string {
 }
 
 func Combined(agg stats.Aggregate, tmpl string) (string, error) {
-	var body strings.Builder
-	body.WriteString(contributionBody(agg, contributionLayout{
-		x0: 24, x1: 432,
-		titleY: 30, heroY: 82, baselineY: 146,
-		valueY: 164, labelY: 177,
-		dividerY:    184,
-		microValueY: 201, microLabelY: 213,
-	}))
-	body.WriteString(`<line x1="452" y1="30" x2="452" y2="200" class="vdivider"/>`)
-	body.WriteString(languageBody(agg, languageLayout{
-		x0: 472, x1: 736, headerY: 30,
-		rowY: 66, rowStep: 26,
-		barX: 560, barWidth: 104,
-		nameMax: 12, pctX: 736,
-	}))
+	body := combinedContributions(agg) +
+		`<line x1="482" y1="86" x2="482" y2="280" class="divider" stroke-width="1" stroke-dasharray="3 3"/>` +
+		combinedLanguages(agg)
 	return template.Fill(tmpl, map[string]template.Value{
-		"combined_body": template.Str(body.String()),
+		"combined_body": template.Str(body),
 	})
 }
 
-func colorOr(language stats.LanguageStat) string {
-	if color, ok := safeColor(language.Color, language.HasColor); ok {
-		return color
+func combinedContributions(agg stats.Aggregate) string {
+	items := []struct {
+		label string
+		count uint64
+		color string
+		x     float64
+	}{
+		{"COMMITS", agg.CommitContributions, "#3fb950", 52},
+		{"PRS", agg.PRContributions, "#a371f7", 158},
+		{"ISSUES", agg.IssueContributions, "#f85149", 262},
+		{"REVIEWS", agg.ReviewContributions, "#f0883e", 362},
 	}
-	return "#000"
+
+	var total, maxCount uint64
+	for _, item := range items {
+		total += item.count
+		if item.count > maxCount {
+			maxCount = item.count
+		}
+	}
+
+	const (
+		minStem = 8.0
+		maxStem = 60.0
+	)
+
+	var body strings.Builder
+	body.WriteString(`<g transform="translate(40, 82)">`)
+	body.WriteString(`<text x="0" y="0" class="mono label">CONTRIBUTIONS</text>`)
+	body.WriteString(`<text x="415" y="0" text-anchor="end" class="mono label">ALL TIME</text>`)
+	fmt.Fprintf(&body, `<text x="0" y="48" class="pixel-num val-main" font-size="44">%s</text>`, fmtCount(total))
+	body.WriteString(`<line x1="0" y1="128" x2="415" y2="128" class="divider" stroke-width="1.5"/>`)
+
+	for _, item := range items {
+		if item.count > 0 && maxCount > 0 {
+			height := minStem + (maxStem-minStem)*math.Sqrt(float64(item.count)/float64(maxCount))
+			top := 128 - height
+			fmt.Fprintf(&body, `<line x1="%.1f" y1="128" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="3.5"/>`, item.x, item.x, top, item.color)
+			fmt.Fprintf(&body, `<rect x="%.1f" y="%.1f" width="8" height="8" fill="%s" filter="url(#glow)"/>`, item.x-4, top-4, item.color)
+		}
+		fmt.Fprintf(&body, `<text x="%.1f" y="150" text-anchor="middle" class="pixel-num" font-size="16" fill="%s">%s</text>`, item.x, item.color, fmtCount(item.count))
+		fmt.Fprintf(&body, `<text x="%.1f" y="164" text-anchor="middle" class="mono sub-label">%s · %s</text>`, item.x, item.label, fmtShare(item.count, total))
+	}
+
+	body.WriteString(`<line x1="0" y1="176" x2="415" y2="176" class="divider" stroke-width="1"/>`)
+
+	micro := []struct {
+		label string
+		value uint64
+	}{
+		{"STARS", agg.Stars},
+		{"FORKS", agg.Forks},
+		{"FOLLOWERS", agg.Followers},
+		{"REPOS", agg.Repos},
+		{"LINES", agg.LinesChanged},
+		{"VIEWS", agg.Views},
+	}
+	centers := [6]float64{30, 98, 172, 246, 316, 384}
+	separators := [5]float64{65, 132, 212, 280, 352}
+	for i, item := range micro {
+		fmt.Fprintf(&body, `<g transform="translate(%.1f, 196)">`, centers[i])
+		fmt.Fprintf(&body, `<text x="0" y="0" text-anchor="middle" class="pixel-num val-main" font-size="15">%s</text>`, fmtCompact(item.value))
+		fmt.Fprintf(&body, `<text x="0" y="14" text-anchor="middle" class="mono sub-label">%s</text>`, item.label)
+		body.WriteString(`</g>`)
+	}
+	for _, x := range separators {
+		fmt.Fprintf(&body, `<line x1="%.1f" y1="186" x2="%.1f" y2="210" class="divider" stroke-width="1"/>`, x, x)
+	}
+
+	body.WriteString(`</g>`)
+	return body.String()
+}
+
+func combinedLanguages(agg stats.Aggregate) string {
+	var body strings.Builder
+	body.WriteString(`<g transform="translate(508, 82)">`)
+	body.WriteString(`<text x="0" y="0" class="mono label">LANGUAGES</text>`)
+	body.WriteString(`<text x="332" y="0" text-anchor="end" class="mono label">BY FILE SIZE</text>`)
+
+	if len(agg.Languages) == 0 || agg.LanguagesTotal == 0 {
+		body.WriteString(`<text x="0" y="54" class="mono dim">No language data</text>`)
+		body.WriteString(`</g>`)
+		return body.String()
+	}
+
+	const maxNamed = 5
+
+	type languageRow struct {
+		name     string
+		size     uint64
+		color    string
+		hasColor bool
+		isOther  bool
+	}
+
+	rows := make([]languageRow, 0, maxNamed+1)
+	for i, language := range agg.Languages {
+		if i >= maxNamed {
+			break
+		}
+		rows = append(rows, languageRow{
+			name:     language.Name,
+			size:     language.Size,
+			color:    language.Color,
+			hasColor: language.HasColor,
+		})
+	}
+	if len(agg.Languages) > maxNamed {
+		other := languageRow{name: "Other", isOther: true}
+		for _, language := range agg.Languages[maxNamed:] {
+			other.size += language.Size
+		}
+		rows = append(rows, other)
+	}
+
+	for i, language := range rows {
+		y := 34 + float64(i)*34
+		percent := 100 * float64(language.size) / float64(agg.LanguagesTotal)
+		width := 175 * percent / 100
+		if language.size > 0 && width < 6 {
+			width = 6
+		}
+		if width > 175 {
+			width = 175
+		}
+
+		fillColor, diamondColor := "#8b949e", "#d0d7de"
+		if !language.isOther {
+			if color, ok := safeColor(language.color, language.hasColor); ok {
+				fillColor = color
+				if light, ok := lightenColor(color); ok {
+					diamondColor = light
+				}
+			}
+		}
+		end := 98 + width
+
+		fmt.Fprintf(&body, `<g transform="translate(0, %.1f)">`, y)
+		fmt.Fprintf(&body, `<text x="0" y="4" class="mono val-main" font-size="13">%s</text>`, escape(truncate(language.name, 11)))
+		body.WriteString(`<rect x="98" y="-5" width="175" height="10" fill="url(#pixelDither)" class="track" stroke-width="1.5"/>`)
+		fmt.Fprintf(&body, `<rect x="98" y="-4" width="%.1f" height="8" fill="%s"/>`, width, fillColor)
+		fmt.Fprintf(&body, `<polygon points="%.1f,-6 %.1f,0 %.1f,6 %.1f,0" fill="%s"/>`, end, end+5, end, end-5, diamondColor)
+		fmt.Fprintf(&body, `<text x="332" y="4" text-anchor="end" class="mono val-main" font-size="12.5">%.1f%%</text>`, percent)
+		body.WriteString(`</g>`)
+	}
+
+	body.WriteString(`</g>`)
+	return body.String()
 }
 
 func safeColor(value string, ok bool) (string, bool) {
@@ -279,6 +360,131 @@ func safeColor(value string, ok bool) (string, bool) {
 		}
 	}
 	return value, true
+}
+
+func lightenColor(value string) (string, bool) {
+	r, g, b, ok := parseHex(value)
+	if !ok {
+		return "", false
+	}
+
+	rf := float64(r) / 255
+	gf := float64(g) / 255
+	bf := float64(b) / 255
+	maxC := math.Max(rf, math.Max(gf, bf))
+	minC := math.Min(rf, math.Min(gf, bf))
+	l := (maxC + minC) / 2
+
+	var h, s float64
+	if maxC != minC {
+		d := maxC - minC
+		if l > 0.5 {
+			s = d / (2 - maxC - minC)
+		} else {
+			s = d / (maxC + minC)
+		}
+		switch maxC {
+		case rf:
+			h = (gf - bf) / d
+			if gf < bf {
+				h += 6
+			}
+		case gf:
+			h = (bf-rf)/d + 2
+		default:
+			h = (rf-gf)/d + 4
+		}
+		h /= 6
+	}
+	if l < 0.72 {
+		l = 0.72
+	}
+
+	var r2, g2, b2 float64
+	if s == 0 {
+		r2, g2, b2 = l, l, l
+	} else {
+		var q float64
+		if l < 0.5 {
+			q = l * (1 + s)
+		} else {
+			q = l + s - l*s
+		}
+		p := 2*l - q
+		r2 = hueToRGB(p, q, h+1.0/3)
+		g2 = hueToRGB(p, q, h)
+		b2 = hueToRGB(p, q, h-1.0/3)
+	}
+
+	return fmt.Sprintf("#%02x%02x%02x",
+		int(math.Round(r2*255)),
+		int(math.Round(g2*255)),
+		int(math.Round(b2*255)),
+	), true
+}
+
+func hueToRGB(p, q, t float64) float64 {
+	if t < 0 {
+		t++
+	}
+	if t > 1 {
+		t--
+	}
+	switch {
+	case t < 1.0/6:
+		return p + (q-p)*6*t
+	case t < 1.0/2:
+		return q
+	case t < 2.0/3:
+		return p + (q-p)*(2.0/3-t)*6
+	}
+	return p
+}
+
+func parseHex(value string) (int, int, int, bool) {
+	if len(value) == 4 && value[0] == '#' {
+		value = "#" + string([]byte{value[1], value[1], value[2], value[2], value[3], value[3]})
+	}
+	if len(value) != 7 || value[0] != '#' {
+		return 0, 0, 0, false
+	}
+	r, ok := parseHexByte(value[1], value[2])
+	if !ok {
+		return 0, 0, 0, false
+	}
+	g, ok := parseHexByte(value[3], value[4])
+	if !ok {
+		return 0, 0, 0, false
+	}
+	b, ok := parseHexByte(value[5], value[6])
+	if !ok {
+		return 0, 0, 0, false
+	}
+	return r, g, b, true
+}
+
+func parseHexByte(hi, lo byte) (int, bool) {
+	h, ok := parseHexNibble(hi)
+	if !ok {
+		return 0, false
+	}
+	l, ok := parseHexNibble(lo)
+	if !ok {
+		return 0, false
+	}
+	return h*16 + l, true
+}
+
+func parseHexNibble(c byte) (int, bool) {
+	switch {
+	case c >= '0' && c <= '9':
+		return int(c - '0'), true
+	case c >= 'a' && c <= 'f':
+		return int(c-'a') + 10, true
+	case c >= 'A' && c <= 'F':
+		return int(c-'A') + 10, true
+	}
+	return 0, false
 }
 
 func fmtCount(n uint64) string {

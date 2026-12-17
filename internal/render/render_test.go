@@ -4,61 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/smallghost42/github-stats/internal/assets"
 	"github.com/smallghost42/github-stats/internal/stats"
 )
-
-func TestOverview(t *testing.T) {
-	agg := stats.Aggregate{
-		Name:          "Alice",
-		Stars:         1234567,
-		Forks:         2,
-		Contributions: 3,
-		LinesChanged:  4,
-		Views:         5,
-		Repos:         6,
-		Followers:     7,
-	}
-	got, err := Overview(agg, "{{ name }}|{{ stars }}|{{ forks }}|{{ contributions }}|{{ lines_changed }}|{{ views }}|{{ repos }}|{{ followers }}")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := "Alice|1,234,567|2|3|4|5|6|7"
-	if got != want {
-		t.Fatalf("got %q, want %q", got, want)
-	}
-}
-
-func TestOverviewUnknownPlaceholder(t *testing.T) {
-	if _, err := Overview(stats.Aggregate{}, "{{ nope }}"); err == nil {
-		t.Fatal("expected error for unknown placeholder")
-	}
-}
-
-func TestLanguages(t *testing.T) {
-	agg := stats.Aggregate{
-		LanguagesTotal: 400,
-		Languages: []stats.LanguageStat{
-			{Name: "Go", Size: 300, Color: "#00ADD8", HasColor: true},
-			{Name: "C", Size: 100},
-		},
-	}
-	got, err := Languages(agg, "{{ progress }}|{{ lang_list }}")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(got, "background-color: #00ADD8") || !strings.Contains(got, "width: 75.000%") {
-		t.Fatalf("missing Go progress: %q", got)
-	}
-	if !strings.Contains(got, "background-color: #000") || !strings.Contains(got, "width: 25.000%") {
-		t.Fatalf("missing default color progress: %q", got)
-	}
-	if !strings.Contains(got, `<li style="animation-delay: 150ms;">`) || !strings.Contains(got, `<li style="animation-delay: 300ms;">`) {
-		t.Fatalf("unexpected animation delays: %q", got)
-	}
-	if !strings.Contains(got, `<span class="percent">75.00%</span>`) || !strings.Contains(got, `<span class="percent">25.00%</span>`) {
-		t.Fatalf("unexpected percentages: %q", got)
-	}
-}
 
 func TestContributions(t *testing.T) {
 	agg := stats.Aggregate{
@@ -195,16 +143,44 @@ func TestCombined(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`class="eyebrow">CONTRIBUTIONS</text>`,
-		`class="eyebrow">LANGUAGES</text>`,
-		`class="eyebrow">BY FILE SIZE</text>`,
-		`class="vdivider"`,
-		`class="micro-value">12.3k</text>`,
-		`class="lang-name">Go</text>`,
-		`class="lang-pct">75.0%</text>`,
+		`class="mono label">CONTRIBUTIONS</text>`,
+		`class="mono label">ALL TIME</text>`,
+		`class="mono label">LANGUAGES</text>`,
+		`class="mono label">BY FILE SIZE</text>`,
+		`class="pixel-num val-main" font-size="44">110</text>`,
+		`class="mono sub-label">COMMITS · 90.9%</text>`,
+		`class="pixel-num val-main" font-size="15">12.3k</text>`,
+		`class="mono val-main" font-size="13">Go</text>`,
+		`>75.0%</text>`,
+		`transform="translate(508, 82)"`,
+		`fill="#00ADD8"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in %q", want, got)
+		}
+	}
+	if !strings.Contains(got, `stroke="#3fb950"`) {
+		t.Fatalf("missing contribution stem color: %q", got)
+	}
+}
+
+func TestCombinedTemplateTextureAndBadge(t *testing.T) {
+	got, err := Combined(stats.Aggregate{}, assets.CombinedTemplate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`id="bgDither"`,
+		`id="pixelDither"`,
+		`id="gh-dark-mode-only"`,
+		`#gh-dark-mode-only:target .val-main`,
+		`WELCOME TO MY GITHUB`,
+		`class="sparkle"`,
+		`mask="url(#maskTL)"`,
+		`width="880" height="310"`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in combined template output", want)
 		}
 	}
 }
@@ -216,6 +192,52 @@ func TestCombinedEmptyLanguages(t *testing.T) {
 	}
 	if !strings.Contains(got, "No language data") {
 		t.Fatalf("missing empty language state: %q", got)
+	}
+}
+
+func TestCombinedCollapsesToOtherAndEscapes(t *testing.T) {
+	agg := stats.Aggregate{LanguagesTotal: 60}
+	for i := 0; i < 6; i++ {
+		agg.Languages = append(agg.Languages, stats.LanguageStat{
+			Name:     `<script>` + string(rune('A'+i)),
+			Size:     10,
+			Color:    `red" onload="alert(1)`,
+			HasColor: true,
+		})
+	}
+	got, err := Combined(agg, "{{ combined_body }}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(got, "<script>") || strings.Contains(got, "onload") {
+		t.Fatalf("unsafe content leaked into the SVG: %q", got)
+	}
+	if !strings.Contains(got, `>Other</text>`) {
+		t.Fatalf("expected an Other row: %q", got)
+	}
+	if !strings.Contains(got, `>16.7%</text>`) {
+		t.Fatalf("expected the remaining languages in Other: %q", got)
+	}
+	if !strings.Contains(got, "&lt;script&gt;A") {
+		t.Fatalf("expected escaped names: %q", got)
+	}
+}
+
+func TestLightenColor(t *testing.T) {
+	cases := map[string]string{
+		"#3178c6": "#8db6e3",
+		"#f34b7d": "#f6799e",
+		"#427819": "#b1e689",
+		"#abc":    "#aabbcc",
+	}
+	for input, want := range cases {
+		got, ok := lightenColor(input)
+		if !ok || got != want {
+			t.Fatalf("lightenColor(%q) = %q, %v, want %q", input, got, ok, want)
+		}
+	}
+	if _, ok := lightenColor("nope"); ok {
+		t.Fatalf("invalid color should fail")
 	}
 }
 
