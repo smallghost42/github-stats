@@ -192,9 +192,7 @@ func languageBody(agg stats.Aggregate, l languageLayout) string {
 }
 
 func Combined(agg stats.Aggregate, tmpl string) (string, error) {
-	body := combinedContributions(agg) +
-		`<line x1="482" y1="86" x2="482" y2="280" class="divider" stroke-width="1" stroke-dasharray="3 3"/>` +
-		combinedLanguages(agg)
+	body := combinedContributions(agg) + combinedLanguages(agg)
 	return template.Fill(tmpl, map[string]template.Value{
 		"combined_body": template.Str(body),
 	})
@@ -206,11 +204,12 @@ func combinedContributions(agg stats.Aggregate) string {
 		count uint64
 		color string
 		x     float64
+		dash  string
 	}{
-		{"COMMITS", agg.CommitContributions, "#3fb950", 52},
-		{"PRS", agg.PRContributions, "#a371f7", 158},
-		{"ISSUES", agg.IssueContributions, "#f85149", 262},
-		{"REVIEWS", agg.ReviewContributions, "#f0883e", 362},
+		{"COMMITS", agg.CommitContributions, "#3fb950", 52, "6 2"},
+		{"PRS", agg.PRContributions, "#a371f7", 158, "5 2"},
+		{"ISSUES", agg.IssueContributions, "#f85149", 262, "4 2"},
+		{"REVIEWS", agg.ReviewContributions, "#f0883e", 362, "4 2"},
 	}
 
 	var total, maxCount uint64
@@ -222,29 +221,34 @@ func combinedContributions(agg stats.Aggregate) string {
 	}
 
 	const (
-		minStem = 8.0
+		minStem = 6.0
 		maxStem = 60.0
 	)
 
 	var body strings.Builder
 	body.WriteString(`<g transform="translate(40, 82)">`)
 	body.WriteString(`<text x="0" y="0" class="mono label">CONTRIBUTIONS</text>`)
-	body.WriteString(`<text x="415" y="0" text-anchor="end" class="mono label">ALL TIME</text>`)
+	body.WriteString(`<line x1="0" y1="6" x2="108" y2="6" class="divider" stroke-width="1" stroke-dasharray="2 2"/>`)
+	body.WriteString(`<text x="415" y="0" text-anchor="end" class="mono catalog-tag">EPOCH // ALL-TIME</text>`)
 	fmt.Fprintf(&body, `<text x="0" y="48" class="pixel-num val-main" font-size="44">%s</text>`, fmtCount(total))
+	body.WriteString(`<rect x="0" y="55" width="128" height="3" fill="url(#barMatrix)"/>`)
 	body.WriteString(`<line x1="0" y1="128" x2="415" y2="128" class="divider" stroke-width="1.5"/>`)
+	body.WriteString(`<line x1="0" y1="125" x2="0" y2="131" class="tick" stroke-width="1"/>`)
+	body.WriteString(`<line x1="415" y1="125" x2="415" y2="131" class="tick" stroke-width="1"/>`)
 
 	for _, item := range items {
 		if item.count > 0 && maxCount > 0 {
 			height := minStem + (maxStem-minStem)*math.Sqrt(float64(item.count)/float64(maxCount))
 			top := 128 - height
-			fmt.Fprintf(&body, `<line x1="%.1f" y1="128" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="3.5"/>`, item.x, item.x, top, item.color)
-			fmt.Fprintf(&body, `<rect x="%.1f" y="%.1f" width="8" height="8" fill="%s" filter="url(#glow)"/>`, item.x-4, top-4, item.color)
+			fmt.Fprintf(&body, `<line x1="%.1f" y1="%.1f" x2="%.1f" y2="128" stroke="%s" stroke-width="3" stroke-dasharray="%s"/>`, item.x, top, item.x, item.color, item.dash)
+			fmt.Fprintf(&body, `<rect x="%.1f" y="%.1f" width="10" height="10" fill="none" stroke="%s" stroke-width="1.2"/>`, item.x-5, top-5, item.color)
+			fmt.Fprintf(&body, `<rect x="%.1f" y="%.1f" width="6" height="6" fill="%s" filter="url(#glow)"/>`, item.x-3, top-3, item.color)
 		}
 		fmt.Fprintf(&body, `<text x="%.1f" y="150" text-anchor="middle" class="pixel-num" font-size="16" fill="%s">%s</text>`, item.x, item.color, fmtCount(item.count))
 		fmt.Fprintf(&body, `<text x="%.1f" y="164" text-anchor="middle" class="mono sub-label">%s · %s</text>`, item.x, item.label, fmtShare(item.count, total))
 	}
 
-	body.WriteString(`<line x1="0" y1="176" x2="415" y2="176" class="divider" stroke-width="1"/>`)
+	body.WriteString(`<line x1="0" y1="176" x2="415" y2="176" class="divider" stroke-width="1" stroke-dasharray="2 2"/>`)
 
 	micro := []struct {
 		label string
@@ -266,7 +270,7 @@ func combinedContributions(agg stats.Aggregate) string {
 		body.WriteString(`</g>`)
 	}
 	for _, x := range separators {
-		fmt.Fprintf(&body, `<line x1="%.1f" y1="186" x2="%.1f" y2="210" class="divider" stroke-width="1"/>`, x, x)
+		fmt.Fprintf(&body, `<line x1="%.1f" y1="186" x2="%.1f" y2="210" class="divider" stroke-width="1" stroke-dasharray="2 2"/>`, x, x)
 	}
 
 	body.WriteString(`</g>`)
@@ -277,7 +281,8 @@ func combinedLanguages(agg stats.Aggregate) string {
 	var body strings.Builder
 	body.WriteString(`<g transform="translate(508, 82)">`)
 	body.WriteString(`<text x="0" y="0" class="mono label">LANGUAGES</text>`)
-	body.WriteString(`<text x="332" y="0" text-anchor="end" class="mono label">BY FILE SIZE</text>`)
+	body.WriteString(`<line x1="0" y1="6" x2="82" y2="6" class="divider" stroke-width="1" stroke-dasharray="2 2"/>`)
+	body.WriteString(`<text x="332" y="0" text-anchor="end" class="mono catalog-tag">SPEC // FILE-SIZE</text>`)
 
 	if len(agg.Languages) == 0 || agg.LanguagesTotal == 0 {
 		body.WriteString(`<text x="0" y="54" class="mono dim">No language data</text>`)
@@ -326,12 +331,12 @@ func combinedLanguages(agg stats.Aggregate) string {
 			width = 175
 		}
 
-		fillColor, diamondColor := "#8b949e", "#d0d7de"
+		fillColor, markerColor := "#8b949e", "#d0d7de"
 		if !language.isOther {
 			if color, ok := safeColor(language.color, language.hasColor); ok {
 				fillColor = color
 				if light, ok := lightenColor(color); ok {
-					diamondColor = light
+					markerColor = light
 				}
 			}
 		}
@@ -339,9 +344,9 @@ func combinedLanguages(agg stats.Aggregate) string {
 
 		fmt.Fprintf(&body, `<g transform="translate(0, %.1f)">`, y)
 		fmt.Fprintf(&body, `<text x="0" y="4" class="mono val-main" font-size="13">%s</text>`, escape(truncate(language.name, 11)))
-		body.WriteString(`<rect x="98" y="-5" width="175" height="10" fill="url(#pixelDither)" class="track" stroke-width="1.5"/>`)
+		body.WriteString(`<rect x="98" y="-5" width="175" height="10" fill="url(#barMatrix)" class="track" stroke-width="1.2"/>`)
 		fmt.Fprintf(&body, `<rect x="98" y="-4" width="%.1f" height="8" fill="%s"/>`, width, fillColor)
-		fmt.Fprintf(&body, `<polygon points="%.1f,-6 %.1f,0 %.1f,6 %.1f,0" fill="%s"/>`, end, end+5, end, end-5, diamondColor)
+		fmt.Fprintf(&body, `<rect x="%.1f" y="-6" width="6" height="12" fill="none" stroke="%s" stroke-width="1.2"/>`, end-3, markerColor)
 		fmt.Fprintf(&body, `<text x="332" y="4" text-anchor="end" class="mono val-main" font-size="12.5">%.1f%%</text>`, percent)
 		body.WriteString(`</g>`)
 	}

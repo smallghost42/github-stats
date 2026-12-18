@@ -28,7 +28,7 @@ Generated files live on the `generated` branch:
 
 | File | Contents |
 | --- | --- |
-| `combined.svg` | Contributions and languages in one wide card with a soft aura, fading dot grid, and banner. |
+| `combined.svg` | Contributions and languages in one wide card with a cosmic dot-art backdrop. |
 | `contributions.svg` | Contribution total split into commits, pull requests, issues, and reviews, plus stars, forks, followers, repositories, lines changed, and views. |
 | `language-radar.svg` | Top five languages plus `Other`, with true byte shares. C and C++ are combined into `C/C++`. |
 
