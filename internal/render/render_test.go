@@ -144,9 +144,9 @@ func TestCombined(t *testing.T) {
 	}
 	for _, want := range []string{
 		`class="mono label">CONTRIBUTIONS</text>`,
-		`class="mono label">ALL TIME</text>`,
+		`class="mono catalog-tag">EPOCH // ALL-TIME</text>`,
 		`class="mono label">LANGUAGES</text>`,
-		`class="mono label">BY FILE SIZE</text>`,
+		`class="mono catalog-tag">SPEC // FILE-SIZE</text>`,
 		`class="pixel-num val-main" font-size="44">110</text>`,
 		`class="mono sub-label">COMMITS · 90.9%</text>`,
 		`class="pixel-num val-main" font-size="15">12.3k</text>`,
@@ -164,24 +164,30 @@ func TestCombined(t *testing.T) {
 	}
 }
 
-func TestCombinedTemplateTextureAndBadge(t *testing.T) {
+func TestCombinedTemplateTexture(t *testing.T) {
 	got, err := Combined(stats.Aggregate{}, assets.CombinedTemplate)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`id="modernDotGrid"`,
-		`id="gridMask"`,
-		`id="topAura"`,
-		`id="pixelDither"`,
+		`id="spaceFadeGrad"`,
+		`id="spaceMask"`,
+		`id="cosmos-bg"`,
+		`id="barMatrix"`,
+		`id="glow"`,
 		`id="gh-dark-mode-only"`,
-		`#gh-dark-mode-only:target .val-main`,
-		`KUBECTL GET STATS`,
-		`class="accent-dim"`,
+		`#gh-dark-mode-only:target`,
+		`SYS // SOL-I-VIII`,
+		`TELEMETRY // 42`,
 		`width="880" height="310"`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("missing %q in combined template output", want)
+		}
+	}
+	for _, gone := range []string{"WELCOME TO MY GITHUB", "KUBECTL", "banner"} {
+		if strings.Contains(got, gone) {
+			t.Fatalf("banner content should be gone (%q): %q", gone, got)
 		}
 	}
 }
